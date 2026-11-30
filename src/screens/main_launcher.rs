@@ -3,7 +3,7 @@
 use crate::app::FlashKind;
 use crate::core::config::Config;
 use crate::core::paths::ComfyDirs;
-use crate::core::schema::{self, Schema};
+use crate::core::schema::Schema;
 use crate::core::{clipboard, comfy_info, git, i18n, python, theme};
 use crate::widgets::button::{Button, ButtonKind};
 use crate::widgets::focus_grid::{FocusGrid, RowKind};
@@ -35,6 +35,7 @@ struct InfoKey {
     python: String,
     language: String,
     launch_command: String,
+    argument_status: String,
 }
 
 struct InfoLoad {
@@ -86,6 +87,8 @@ pub struct MainLauncher {
     /// this vector only; all filesystem and child-process probes happen in a
     /// background loader.
     rows: Vec<Row>,
+    pub run_command: String,
+    pub argument_status: String,
     loaded_key: Option<InfoKey>,
     load_rx: Option<std::sync::mpsc::Receiver<InfoLoad>>,
     invalidated: bool,
@@ -108,6 +111,8 @@ impl MainLauncher {
                 label: i18n::t("section_comfy_info"),
                 value: i18n::t("popup_please_wait"),
             }],
+            run_command: i18n::t("cli_checking"),
+            argument_status: String::new(),
             loaded_key: None,
             load_rx: None,
             invalidated: true,
@@ -115,21 +120,22 @@ impl MainLauncher {
         }
     }
 
-    fn info_key(cfg: &Config, schema: &Schema) -> InfoKey {
+    fn info_key(&self, cfg: &Config) -> InfoKey {
         InfoKey {
             comfyui_dir: cfg.general.comfyui_dir.clone(),
             python: cfg.general.python.clone(),
             language: cfg.general.language.clone(),
-            launch_command: Self::launch_command(cfg, schema),
+            launch_command: self.run_command.clone(),
+            argument_status: self.argument_status.clone(),
         }
     }
 
     /// Polls the current information loader and starts a new one when the
     /// relevant configuration changed, a repository mutation invalidated the
     /// snapshot, or the user returns to the main screen.
-    pub fn tick(&mut self, cfg: &Config, schema: &Schema, active: bool) -> bool {
+    pub fn tick(&mut self, cfg: &Config, _schema: &Schema, active: bool) -> bool {
         let mut changed = false;
-        let wanted = Self::info_key(cfg, schema);
+        let wanted = self.info_key(cfg);
         if let Some(rx) = self.load_rx.take() {
             match rx.try_recv() {
                 Ok(load) => {
@@ -152,10 +158,9 @@ impl MainLauncher {
         if self.load_rx.is_none() && (self.invalidated || key_changed || screen_entered) {
             let (tx, rx) = std::sync::mpsc::channel();
             let cfg = cfg.clone();
-            let schema = schema.clone();
             let key = wanted;
             std::thread::spawn(move || {
-                let rows = Self::build_rows(&cfg, &schema);
+                let rows = Self::build_rows(&cfg, &key.launch_command, &key.argument_status);
                 let _ = tx.send(InfoLoad { key, rows });
             });
             self.load_rx = Some(rx);
@@ -198,38 +203,22 @@ impl MainLauncher {
         false
     }
 
-    /// Reconstructs the exact command that F5 or Launch ComfyUI would run.
-    ///
-    /// Returns a shell-style string of the form
-    /// `<python> <comfy_dir>/main.py <cli args>`, suitable for the user to
-    /// copy and paste.
-    fn launch_command(cfg: &Config, schema: &Schema) -> String {
-        let python = if cfg.general.python.is_empty() {
-            "python".to_string()
-        } else {
-            cfg.general.python.clone()
-        };
-        let main_py = PathBuf::from(&cfg.general.comfyui_dir).join("main.py");
-        let args = schema::build_cli_args(schema, &cfg.comfy_settings);
-        let mut parts: Vec<String> = Vec::with_capacity(2 + args.len());
-        parts.push(shell_quote(&python));
-        parts.push(shell_quote(&main_py.display().to_string()));
-        for a in &args {
-            parts.push(shell_quote(a));
-        }
-        parts.join(" ")
-    }
-
     // ── data model ──────────────────────────────────────────────────────
-    fn build_rows(cfg: &Config, schema: &Schema) -> Vec<Row> {
+    fn build_rows(cfg: &Config, command: &str, argument_status: &str) -> Vec<Row> {
         let mut rows: Vec<Row> = Vec::new();
         let root = PathBuf::from(&cfg.general.comfyui_dir);
 
         rows.push(Row::Header(i18n::t("section_comfy_info")));
         rows.push(Row::Item {
             label: i18n::t("info_run_command"),
-            value: Self::launch_command(cfg, schema),
+            value: command.to_string(),
         });
+        if !argument_status.is_empty() {
+            rows.push(Row::Item {
+                label: i18n::t("cli_omitted"),
+                value: argument_status.to_string(),
+            });
+        }
         rows.push(Row::Item {
             label: i18n::t("info_comfy_version"),
             value: comfy_info::comfyui_version(&root).unwrap_or_else(|| "?".into()),
@@ -629,46 +618,6 @@ fn lexical_absolute(p: &Path) -> PathBuf {
         }
     }
     out
-}
-
-/// POSIX-ish shell quoting for display / copy. Adds single quotes when the
-/// arg contains whitespace or shell metacharacters; escapes embedded
-/// single quotes via `'\''`. Leaves plain tokens untouched so common cases
-/// stay readable.
-fn shell_quote(s: &str) -> String {
-    let needs = s.is_empty()
-        || s.chars().any(|c| {
-            matches!(
-                c,
-                ' ' | '\t'
-                    | '\n'
-                    | '"'
-                    | '\''
-                    | '\\'
-                    | '$'
-                    | '`'
-                    | '&'
-                    | '|'
-                    | ';'
-                    | '<'
-                    | '>'
-                    | '('
-                    | ')'
-                    | '*'
-                    | '?'
-                    | '['
-                    | ']'
-                    | '{'
-                    | '}'
-                    | '#'
-                    | '!'
-            )
-        });
-    if !needs {
-        return s.to_string();
-    }
-    let escaped = s.replace('\'', "'\\''");
-    format!("'{escaped}'")
 }
 
 #[cfg(all(test, unix))]

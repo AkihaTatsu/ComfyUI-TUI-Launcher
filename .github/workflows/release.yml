@@ -58,25 +58,63 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
+          components: rustfmt, clippy
 
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.target }}-${{ matrix.features }}
 
-      - name: Build
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Verify release version
+        run: python scripts/check-release.py --tag "${{ github.ref_name }}"
+
+      - name: Check, test and build
+        shell: bash
+        env:
+          FEATURES: ${{ matrix.features }}
+          TARGET: ${{ matrix.target }}
+        run: |
+          args=()
+          if [ -n "$FEATURES" ]; then args+=(--features "$FEATURES"); fi
+          cargo fmt --check
+          cargo clippy --locked --all-targets "${args[@]}" -- -D warnings
+          cargo test --locked --all-targets "${args[@]}"
+          python scripts/test-comfyui-cli.py
+          cargo build --locked --release --target "$TARGET" "${args[@]}"
+
+      - name: Prepare and verify binary
         shell: bash
         run: |
-          if [ -n "${{ matrix.features }}" ]; then
-            cargo build --release --target ${{ matrix.target }} --features ${{ matrix.features }}
-          else
-            cargo build --release --target ${{ matrix.target }}
-          fi
+          mkdir -p dist
+          cp "target/${{ matrix.target }}/release/${{ matrix.bin }}" "dist/${{ matrix.artifact }}"
+          python scripts/check-release.py "dist/${{ matrix.artifact }}"
 
-      - name: Rename binary
-        shell: bash
-        run: |
-          mv target/${{ matrix.target }}/release/${{ matrix.bin }} ${{ matrix.artifact }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: dist/${{ matrix.artifact }}
+          if-no-files-found: error
 
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Verify complete release
+        run: python scripts/check-release.py --directory dist --tag "${{ github.ref_name }}"
       - uses: softprops/action-gh-release@v2
         with:
-          files: ${{ matrix.artifact }}
+          files: dist/*
+          fail_on_unmatched_files: true
+          generate_release_notes: true

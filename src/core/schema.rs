@@ -62,6 +62,12 @@ pub struct Field {
     /// CLI argument template used when building the ComfyUI command line.
     #[serde(default)]
     pub cli: String,
+    /// How a text value becomes arguments: single, list, repeat, pairs, raw.
+    #[serde(default)]
+    pub argument_mode: String,
+    /// Numeric input contract, when applicable: int or float.
+    #[serde(default)]
+    pub value_type: String,
     /// Default value when the user has not set one.
     #[serde(default = "default_value")]
     pub default: Value,
@@ -103,60 +109,6 @@ pub fn load_or_init() -> Result<(Schema, PathBuf)> {
 /// Parses the embedded launcher settings schema.
 pub fn load_launcher_or_init() -> Result<Schema> {
     toml::from_str(DEFAULT_LAUNCHER_SCHEMA).context("parse embedded launcher schema")
-}
-
-/// Builds the CLI arguments to pass to ComfyUI for the supplied settings.
-pub fn build_cli_args(
-    schema: &Schema,
-    values: &std::collections::BTreeMap<String, Value>,
-) -> Vec<String> {
-    let mut out = Vec::new();
-    for tab in &schema.tabs {
-        for f in &tab.fields {
-            let v = values.get(&f.key).unwrap_or(&f.default);
-            if v == &f.default {
-                continue;
-            }
-            match &f.ty {
-                FieldType::Toggle => {
-                    if v.as_bool().unwrap_or(false) && !f.cli.is_empty() {
-                        for tok in f.cli.split_whitespace() {
-                            out.push(tok.to_string());
-                        }
-                    }
-                }
-                FieldType::Choice { .. } | FieldType::Custom => {
-                    let s = value_to_string(v);
-                    if s.is_empty() {
-                        continue;
-                    }
-                    let rendered = f.cli.replace("{value}", &s);
-                    for tok in rendered.split_whitespace() {
-                        out.push(tok.to_string());
-                    }
-                }
-                FieldType::LanguageChoice => {
-                    // Launcher-side only; never appears on the ComfyUI
-                    // command line.
-                }
-                FieldType::GpuChoice => {
-                    let s = value_to_string(v);
-                    out.extend(crate::core::gpu::config_value_to_cli_args(&s));
-                }
-            }
-        }
-    }
-    out
-}
-
-fn value_to_string(v: &Value) -> String {
-    match v {
-        Value::String(s) => s.clone(),
-        Value::Integer(i) => i.to_string(),
-        Value::Float(f) => f.to_string(),
-        Value::Boolean(b) => b.to_string(),
-        _ => String::new(),
-    }
 }
 
 #[cfg(test)]

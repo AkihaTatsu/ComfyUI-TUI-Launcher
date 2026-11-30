@@ -1,19 +1,8 @@
 //! Shared schema-driven settings widget.
 //!
-//! Both the ComfyUI Settings screen and the Launcher Settings screen render
-//! the same layout — a (possibly multi-tab) bordered body of rows, where each
-//! row is one of three field kinds: `Toggle`, `Choice`, or `Custom`. They use
-//! the same popups for editing (`Select` for Choice, `InputPopup` for Custom),
-//! the same key bindings, the same mouse rules, and emit any validation
-//! errors through a shared `Notice` popup.
-//!
-//! Callers own:
-//!   1. A `Schema` describing the visible fields (built from disk for ComfyUI
-//!      Settings; built in-code for Launcher Settings).
-//!   2. A `Config` (read for rendering, read+write for input handling).
-//!   3. A `get` closure mapping `(cfg, key) -> Value` and a `set` closure
-//!      mapping `(cfg, key, value) -> Result<(), String>`. Both are stateless;
-//!      this lets the view sequence read and write borrows without colliding.
+//! ComfyUI and launcher settings use embedded schemas and shared controls.
+//! Callers provide getters/setters; ComfyUI additionally supplies native CLI
+//! status text. Rendering and mouse hit-testing use the same wrapped rows.
 
 use crate::core::config::Config;
 use crate::core::schema::{FieldType, Schema};
@@ -67,9 +56,10 @@ pub struct SettingsView {
     pub grid: FocusGrid,
     /// Active popup, when one is open.
     pub popup: Popup,
-    /// Pending flash message awaiting promotion to the application banner.
-    ///
-    /// Set when a validating setter rejects user input.
+    /// Cached CLI status appended to each field's description.
+    pub statuses: std::collections::BTreeMap<String, String>,
+    pub status_default: String,
+    /// Pending setter error awaiting promotion to the application banner.
     pub pending_flash: Option<(crate::app::FlashKind, String)>,
     /// Scroll offset measured in fields (within the filtered view).
     /// Kept as Cell for render-time clamping (render takes &self).
@@ -93,6 +83,8 @@ impl SettingsView {
             saved_tab: None,
             grid,
             popup: Popup::None,
+            statuses: Default::default(),
+            status_default: String::new(),
             pending_flash: None,
             scroll: Cell::new(0),
             visible: Cell::new(0),
@@ -128,6 +120,19 @@ impl SettingsView {
             out.push(String::new());
         }
         out
+    }
+
+    fn description(&self, field: &crate::core::schema::Field) -> String {
+        let description = i18n::t(&field.desc);
+        let status = self
+            .statuses
+            .get(&field.key)
+            .unwrap_or(&self.status_default);
+        if status.is_empty() {
+            description
+        } else {
+            format!("{description}\n{status}")
+        }
     }
 
     /// Per-field visible height in lines: 1 (title) + total wrapped desc
@@ -280,7 +285,7 @@ impl SettingsView {
             .iter()
             .map(|ff| {
                 let tab = &schema.tabs[ff.tab_idx];
-                Self::wrap_desc(&i18n::t(&tab.fields[ff.field_idx].desc), body_w)
+                Self::wrap_desc(&self.description(&tab.fields[ff.field_idx]), body_w)
             })
             .collect();
         let heights: Vec<usize> = descs.iter().map(|d| 1 + d.len()).collect();
@@ -367,7 +372,7 @@ impl SettingsView {
                         .iter()
                         .find(|o| o.value == cur_s)
                         .map(|o| i18n::t(&o.label))
-                        .unwrap_or_else(|| i18n::t("label_default"));
+                        .unwrap_or_else(|| cur_s.to_string());
                     dropdown::summary(&label, modified, focused)
                 }
                 FieldType::LanguageChoice => {
@@ -384,7 +389,7 @@ impl SettingsView {
                     let label = if cur_s.is_empty() {
                         gpu::default_label(&i18n::t("label_default"))
                     } else {
-                        let gpus = gpu::detect();
+                        let gpus = gpu::last_detected();
                         gpus.iter()
                             .find(|g| g.config_value() == cur_s)
                             .map(|g| g.display_label())
@@ -472,6 +477,21 @@ impl SettingsView {
                                 _ => None,
                             };
                             if let Some(v) = new_value {
+                                if v == "__custom_gpu__" {
+                                    self.popup = Popup::Input(
+                                        InputPopup::new(
+                                            i18n::t("cli_gpu_input"),
+                                            get(cfg, key)
+                                                .as_str()
+                                                .unwrap_or("")
+                                                .strip_prefix("cuda:")
+                                                .unwrap_or("")
+                                                .to_string(),
+                                        ),
+                                        key.clone(),
+                                    );
+                                    return true;
+                                }
                                 let res = set(cfg, key, Value::String(v));
                                 self.popup = Popup::None;
                                 if let Err(msg) = res {
@@ -490,7 +510,10 @@ impl SettingsView {
                 match code {
                     KeyCode::Esc => self.popup = Popup::None,
                     KeyCode::Enter => {
-                        let val = ip.input.value.trim().to_string();
+                        let mut val = ip.input.value.trim().to_string();
+                        if key == "gpu" && !val.is_empty() {
+                            val = format!("cuda:{val}");
+                        }
                         let key_owned = key.clone();
                         self.popup = Popup::None;
                         let res = set(cfg, &key_owned, Value::String(val));
@@ -654,7 +677,9 @@ impl SettingsView {
         match &fld.ty {
             FieldType::Toggle => {
                 let new = !cur.as_bool().unwrap_or(false);
-                let _ = set(cfg, &fld.key, Value::Boolean(new));
+                if let Err(message) = set(cfg, &fld.key, Value::Boolean(new)) {
+                    self.pending_flash = Some((crate::app::FlashKind::Error, message));
+                }
             }
             FieldType::Choice { options } => {
                 let items: Vec<String> = options.iter().map(|o| i18n::t(&o.label)).collect();
@@ -684,10 +709,12 @@ impl SettingsView {
                 );
             }
             FieldType::GpuChoice => {
-                let gpus = gpu::detect();
+                let gpus = gpu::last_detected();
                 let mut items: Vec<String> = Vec::with_capacity(gpus.len() + 1);
                 items.push(gpu::default_label(&i18n::t("label_default")));
                 items.extend(gpus.iter().map(|g| g.display_label()));
+                items.push(i18n::t("cli_all_gpu"));
+                items.push(i18n::t("cli_custom_gpu"));
                 let cur_s = cur.as_str().unwrap_or("");
                 let sel = if cur_s.is_empty() {
                     0
@@ -695,7 +722,13 @@ impl SettingsView {
                     gpus.iter()
                         .position(|g| g.config_value() == cur_s)
                         .map(|i| i + 1)
-                        .unwrap_or(0)
+                        .unwrap_or_else(|| {
+                            if cur_s == "cuda:all" {
+                                gpus.len() + 1
+                            } else {
+                                gpus.len() + 2
+                            }
+                        })
                 };
                 self.popup = Popup::Select(
                     Select {
@@ -765,6 +798,21 @@ impl SettingsView {
                         _ => None,
                     };
                     if let Some(v) = new_value {
+                        if v == "__custom_gpu__" {
+                            self.popup = Popup::Input(
+                                InputPopup::new(
+                                    i18n::t("cli_gpu_input"),
+                                    get(cfg, key)
+                                        .as_str()
+                                        .unwrap_or("")
+                                        .strip_prefix("cuda:")
+                                        .unwrap_or("")
+                                        .to_string(),
+                                ),
+                                key.clone(),
+                            );
+                            return;
+                        }
                         let res = set(cfg, key, Value::String(v));
                         self.popup = Popup::None;
                         if let Err(msg) = res {
@@ -864,7 +912,7 @@ impl SettingsView {
                 }
                 used += 1;
             }
-            let h = Self::field_height(&i18n::t(&tab.fields[ff.field_idx].desc), body_w);
+            let h = Self::field_height(&self.description(&tab.fields[ff.field_idx]), body_w);
             if rel < used + h {
                 vis_idx = Some(vi);
                 break;
@@ -916,12 +964,89 @@ fn gpu_choice_value(idx: usize) -> Option<String> {
         return Some(String::new());
     }
     let gpus = gpu::last_detected();
+    if idx == gpus.len() + 1 {
+        return Some("cuda:all".into());
+    }
+    if idx == gpus.len() + 2 {
+        return Some("__custom_gpu__".into());
+    }
     gpus.get(idx - 1).map(|g| g.config_value())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn toggle_save_errors_are_visible() {
+        let schema: Schema = toml::from_str(crate::core::schema::DEFAULT_SCHEMA).unwrap();
+        let mut view = SettingsView::new();
+        let mut cfg = Config::default();
+        let index = schema.tabs[0]
+            .fields
+            .iter()
+            .position(|field| field.key == "gpu_only")
+            .unwrap();
+        view.activate_field(
+            0,
+            index,
+            &schema,
+            &mut cfg,
+            &|_, _| Value::Boolean(false),
+            &|_, _, _| Err("save failed".into()),
+        );
+        assert_eq!(view.take_flash().unwrap().1, "save failed");
+    }
+
+    #[test]
+    fn custom_gpu_uses_same_editor_for_keyboard_and_mouse() {
+        let schema: Schema = toml::from_str(crate::core::schema::DEFAULT_SCHEMA).unwrap();
+        let mut cfg = Config::default();
+        let count = gpu::last_detected().len();
+        let get = |_: &Config, _: &str| Value::String("cuda:0,1".into());
+        let set = |cfg: &mut Config, key: &str, value: Value| {
+            cfg.comfy_settings.insert(key.into(), value);
+            Ok(())
+        };
+        for mouse in [false, true] {
+            let mut view = SettingsView::new();
+            let select = Select {
+                title: "GPU".into(),
+                items: vec!["GPU".into(); count + 3],
+                selected: count + 2,
+            };
+            let area = Rect::new(0, 0, 100, 40);
+            let rect = select.popup_rect(area);
+            view.popup = Popup::Select(select, "gpu".into());
+            if mouse {
+                view.on_mouse(
+                    crossterm::event::MouseEvent {
+                        kind: crossterm::event::MouseEventKind::Down(
+                            crossterm::event::MouseButton::Left,
+                        ),
+                        column: rect.x + 2,
+                        row: rect.y + 1 + (count + 2) as u16,
+                        modifiers: crossterm::event::KeyModifiers::NONE,
+                    },
+                    area,
+                    &schema,
+                    &mut cfg,
+                    get,
+                    set,
+                    true,
+                );
+            } else {
+                view.on_key(KeyCode::Enter, &schema, &mut cfg, get, set);
+            }
+            let Popup::Input(input, _) = &mut view.popup else {
+                panic!("custom GPU should open input");
+            };
+            assert_eq!(input.input.value, "0,1");
+            input.input.value = "all".into();
+            view.on_key(KeyCode::Enter, &schema, &mut cfg, get, set);
+            assert_eq!(cfg.get_comfy("gpu").unwrap().as_str(), Some("cuda:all"));
+        }
+    }
 
     #[test]
     fn page_down_works_after_page_up_focuses_filter() {

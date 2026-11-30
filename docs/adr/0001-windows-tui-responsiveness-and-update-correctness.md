@@ -90,3 +90,17 @@ false success and makes partial dependency failures visible.
 - [Ratatui `Terminal`](https://docs.rs/ratatui/latest/ratatui/struct.Terminal.html)
 - [Crossterm `Event`](https://docs.rs/crossterm/latest/crossterm/event/enum.Event.html)
 - [Git configuration scopes](https://git-scm.com/docs/git-config)
+
+## Follow-up: 0.2.1 (2026-11-30)
+
+Bulk Git concurrency is now a launcher preference (default one worker), replacing
+the original platform-specific limits. Retry count and delay are captured for
+each operation. Shared Python dependency installation remains serialized.
+
+ComfyUI argument inspection and GPU discovery also run outside rendering. A
+shared preparation slot checks the selected interpreter and installed CLI parser;
+configuration changes, screen entry, repository changes, and launch requests
+invalidate its result. Stale results cannot authorize a launch. The UI retains
+unsupported managed settings, displays their availability, and omits their flags.
+Invalid input and native parser conflicts leave the launcher open with a diagnostic.
+Command preview and process execution consume the same prepared argument vector.

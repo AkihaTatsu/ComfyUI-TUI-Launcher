@@ -27,7 +27,7 @@ fn portable_root() -> PathBuf {
 pub fn config_dir() -> PathBuf {
     #[cfg(feature = "portable")]
     {
-        return portable_root().join("config");
+        portable_root().join("config")
     }
     #[cfg(not(feature = "portable"))]
     {
@@ -106,7 +106,7 @@ pub fn ensure_config_dir() -> std::io::Result<()> {
 pub fn cache_dir() -> PathBuf {
     #[cfg(feature = "portable")]
     {
-        return portable_root().join("cache");
+        portable_root().join("cache")
     }
     #[cfg(not(feature = "portable"))]
     {
@@ -128,7 +128,7 @@ pub fn ensure_cache_dir() -> std::io::Result<()> {
 pub fn logs_dir() -> PathBuf {
     #[cfg(feature = "portable")]
     {
-        return portable_root().join("logs");
+        portable_root().join("logs")
     }
     #[cfg(not(feature = "portable"))]
     {

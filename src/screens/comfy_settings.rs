@@ -78,8 +78,7 @@ impl ComfySettings {
             Value::String(String::new())
         };
         let set = |cfg: &mut Config, key: &str, v: Value| -> Result<(), String> {
-            cfg.set_comfy(key, v);
-            Ok(())
+            cfg.set_comfy(key, v).map_err(|error| error.to_string())
         };
         // Delegate to the view first. If it consumed the key (text input,
         // popup, or navigation), don't process screen-level shortcuts.
@@ -88,7 +87,9 @@ impl ComfySettings {
         }
         // View didn't consume — handle screen-level shortcuts.
         if matches!(code, KeyCode::Char('r') | KeyCode::Char('R')) {
-            cfg.reset_comfy_to_factory();
+            if let Err(error) = cfg.reset_comfy_to_factory() {
+                self.view.pending_flash = Some((crate::app::FlashKind::Error, error.to_string()));
+            }
         }
     }
 
@@ -114,8 +115,7 @@ impl ComfySettings {
             Value::String(String::new())
         };
         let set = |cfg: &mut Config, key: &str, v: Value| -> Result<(), String> {
-            cfg.set_comfy(key, v);
-            Ok(())
+            cfg.set_comfy(key, v).map_err(|error| error.to_string())
         };
         let show_tabs = schema.tabs.len() > 1;
         self.view

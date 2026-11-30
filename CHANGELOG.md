@@ -7,7 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-11-30
+
 ### Added
+- Expanded ComfyUI settings for current memory, device, compiler, asset, node,
+  directory, logging, and feature controls, with complete Chinese and US/UK
+  English labels and descriptions.
+- Added background CLI validation using the selected ComfyUI installation,
+  preserving unavailable managed settings and reporting invalid values and
+  conflicts before launch.
 - Added configurable Git retry counts and delays for version-management
   operations, defaulting to three retries with a five-second delay, with
   localized settings and retry logs in Simplified Chinese and US/UK English.
@@ -19,10 +27,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   returning to a fresh launcher screen and bounded automatic crash restarts.
 
 ### Changed
+- Launch previews and processes now share one validated argument vector; paths,
+  quoted lists, repeated flags, and custom GPU selections retain argument boundaries.
+- Updated all configuration and contributor documentation, including a complete
+  ComfyUI settings reference and release verification instructions.
+- Release publication now requires six checked binaries with matching versions,
+  names, and architectures.
 - Custom-node post-install failures now report the failing dependency, script,
   or repair stage without retrying an `install.py` that may already have run.
 
 ### Fixed
+- Restored ordinary push CI by targeting the actual `master` branch, and covered
+  both system and portable builds on all three release platforms.
+- Settings save failures are visible, and unavailable or unknown saved values no
+  longer appear to be an effective default.
 - On Unix, activating a Python environment now keeps the launcher running
   until the environment shell exits, so session restorers can record the
   launcher instead of the shell. Activating the same environment again exits
@@ -85,7 +103,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - TOML-driven dynamic settings schema, extracted to the user config dir on first run.
 - English + Simplified Chinese i18n catalogs (English default).
 
-[Unreleased]: https://github.com/AkihaTatsu/ComfyUI-TUI-Launcher/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/AkihaTatsu/ComfyUI-TUI-Launcher/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/AkihaTatsu/ComfyUI-TUI-Launcher/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/AkihaTatsu/ComfyUI-TUI-Launcher/compare/v0.1.2...v0.2.0
 [0.1.2]: https://github.com/AkihaTatsu/ComfyUI-TUI-Launcher/compare/v0.1.1...v0.1.2
 [0.1.1]: https://github.com/AkihaTatsu/ComfyUI-TUI-Launcher/compare/v0.1.0...v0.1.1

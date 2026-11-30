@@ -259,9 +259,9 @@ cs_tab_logging_advanced = "日志与高级"
 
 # 性能
 cs_gpu                           = "GPU 选择"
-cs_gpu_desc                      = "选择用于计算的 GPU 设备。从已配置的 Python 环境中自动检测。"
+cs_gpu_desc = "选择设备或输入 CUDA 设备编号/all。硬件通过系统工具枚举，不代表 Python 后端可用。默认由 ComfyUI 选择。"
 cs_vram                          = "显存模式"
-cs_vram_desc                     = "在显存与内存之间分流张量的激进程度。越低越省显存，但模型频繁换入换出会拖慢生成速度。"
+cs_vram_desc = "选择内存模式。与仅 GPU 及设备选择中的 CPU 模式互斥。动态显存开启时低显存模式不生效。"
 cs_vram_default                  = "默认（自动）"
 cs_vram_highvram                 = "大显存"
 cs_vram_lowvram                  = "小显存"
@@ -290,7 +290,7 @@ cs_disable_mmap_desc             = "加载 safetensors 时不使用 mmap。在�
 cs_disable_pinned_memory         = "禁用页锁定内存"
 cs_disable_pinned_memory_desc    = "传输时不使用页锁定主机内存。减少主机内存占用，但 CPU–GPU 传输速度下降。"
 cs_fast                          = "实验性提速"
-cs_fast_desc                     = "启用所有实验性性能特性（可能影响质量）。加快生成速度，但可能引入视觉瑕疵。"
+cs_fast_desc = "启用可能影响质量或稳定性的实验性优化。快速优化项目留空时启用全部，否则只启用指定项目。"
 
 # 精度
 cs_force_precision               = "强制精度"
@@ -299,7 +299,7 @@ cs_force_precision_default       = "默认"
 cs_force_precision_fp16          = "强制 fp16"
 cs_force_precision_fp32          = "强制 fp32"
 cs_unet_precision                = "UNet 精度"
-cs_unet_precision_desc           = "扩散模型使用的精度。降低精度可节省显存、加快采样，但可能产生色偏或噪点。"
+cs_unet_precision_desc = "扩散模型精度。FP8 选项控制权重存储，不代表全部计算均使用 FP8。"
 cs_unet_precision_default        = "默认"
 cs_unet_precision_fp32           = "fp32"
 cs_unet_precision_bf16           = "bf16"
@@ -317,7 +317,7 @@ cs_vae_precision_bf16            = "bf16"
 cs_cpu_vae                       = "VAE 跑在 CPU"
 cs_cpu_vae_desc                  = "在 CPU 而非 GPU 上运行 VAE。可释放大量显存用于加载更大的模型，但编解码会明显变慢。"
 cs_text_encoder_precision        = "文本编码器精度"
-cs_text_encoder_precision_desc   = "文本编码器的存储/计算精度。低精度省显存，但可能影响提示词的语义准确性。"
+cs_text_encoder_precision_desc = "文本编码器权重存储精度；计算可能使用其他精度。"
 cs_text_encoder_precision_default = "默认"
 cs_text_encoder_precision_fp16   = "fp16"
 cs_text_encoder_precision_fp32   = "fp32"
@@ -348,14 +348,14 @@ cs_upcast_attention_dont         = "禁用所有上转"
 
 # 缓存
 cs_cache_strategy                = "缓存策略"
-cs_cache_strategy_desc           = "顶层节点缓存模式（与下面的 LRU / 内存头部互斥）。缓存越多迭代越快，但内存占用更高。"
+cs_cache_strategy_desc = "默认遵循所选 ComfyUI 版本。经典、无缓存、高内存模式及显式 LRU、RAM 缓存设置相互排斥。"
 cs_cache_strategy_default        = "默认（按内存压力）"
 cs_cache_strategy_classic        = "经典（激进）"
 cs_cache_strategy_none           = "无（每次重算）"
 cs_cache_lru                     = "LRU 缓存大小"
-cs_cache_lru_desc                = "启用 N 项 LRU 缓存（非空时覆盖策略）。数值越大重复节点越快，但内存消耗越多。"
+cs_cache_lru_desc = "最多缓存的节点结果数。与其他显式缓存模式互斥，不会自动覆盖它们。"
 cs_cache_ram                     = "内存缓存余量（GB）"
-cs_cache_ram_desc                = "内存压力余量：'ACTIVE' 或 'ACTIVE INACTIVE'。设大可多缓存节点结果加快迭代，设小可防止系统内存不足。"
+cs_cache_ram_desc = "内存余量，单位 GB：ACTIVE [INACTIVE]。余量越大，留给缓存的内存越少。留空遵循当前 ComfyUI 默认值；旧版可能只接受一个值。"
 
 # 网络
 cs_listen                        = "监听地址"
@@ -384,8 +384,8 @@ cs_disable_all_custom_nodes      = "禁用所有自定义节点"
 cs_disable_all_custom_nodes_desc = "只加载内置节点（便于诊断扩展问题）。启动更快更稳定，但无法使用任何第三方节点。"
 cs_whitelist_custom_nodes        = "自定义节点白名单"
 cs_whitelist_custom_nodes_desc   = "即使开启「全部禁用」也要加载的目录名（空格分隔）。可在排查问题时保留必需的节点。"
-cs_disable_api_nodes             = "禁用 API 节点"
-cs_disable_api_nodes_desc        = "跳过 API 节点，阻止前端访问互联网。提升安全性，但依赖在线 API 的节点将无法工作。"
+cs_disable_api_nodes = "离线模式"
+cs_disable_api_nodes_desc = "限制前端联网并禁用合作伙伴节点。使用 --offline；旧版使用等价的 --disable-api-nodes。"
 cs_enable_manager                = "启用 ComfyUI-Manager"
 cs_enable_manager_desc           = "开启内置的 ComfyUI-Manager 功能。方便在线安装和管理扩展节点。"
 cs_disable_manager_ui            = "隐藏 Manager 界面"
@@ -428,9 +428,9 @@ cs_verbose_critical              = "CRITICAL"
 cs_log_stdout                    = "日志写入 stdout"
 cs_log_stdout_desc               = "进程输出写入 stdout 而非 stderr。方便配合管道工具收集日志。"
 cs_dont_print_server             = "不打印服务器输出"
-cs_dont_print_server_desc        = "抑制服务器输出。减少控制台刷屏，但出问题时更难定位原因。"
+cs_dont_print_server_desc = "隐藏服务器启动及地址信息，不会关闭全部应用日志。"
 cs_deterministic                 = "确定性模式"
-cs_deterministic_desc            = "使用更慢但可复现的 PyTorch 算法。相同种子保证相同输出，但生成速度下降。"
+cs_deterministic_desc = "尽可能使用 PyTorch 确定性算法，但不保证所有情况下图像完全一致。"
 cs_cuda_malloc                   = "启用 CUDA Malloc"
 cs_cuda_malloc_desc              = "启用 cudaMallocAsync。可减少显存碎片、提升速度，但部分旧驱动不兼容。两个 CUDA Malloc 开关互斥；同时启用会导致参数解析失败，使 ComfyUI 无法启动。"
 cs_disable_cuda_malloc           = "禁用 CUDA Malloc"
@@ -456,4 +456,132 @@ cs_database_url_desc             = "SQLAlchemy URL（如 sqlite:///:memory:）"
 cs_force_non_blocking            = "强制非阻塞算子"
 cs_force_non_blocking_desc       = "非阻塞张量算子（在非 Nvidia 上可能有用）。可提升吞吐量，但可能导致部分工作流输出错误。"
 cs_extra_args                    = "额外参数"
-cs_extra_args_desc               = "原样附加到启动命令的自由参数"
+cs_extra_args_desc = "按 Shell 引号规则解析额外参数，不执行 Shell 展开。错误必须手动修正，不会自动省略。"
+
+cs_high_ram = "高内存模式"
+
+cs_cross_attention_ck = "Comfy Kitchen"
+
+cs_verbose_detail = "详细"
+
+cli_status_unsupported = "当前 ComfyUI 不支持，启动时省略"
+
+cli_status_active = "参数已启用"
+
+cli_status_invalid = "设置错误"
+
+cli_checking = "正在检查 ComfyUI 参数…"
+
+cli_probe_failed = "ComfyUI 参数检查失败"
+
+cli_invalid_quotes = "参数列表中有未闭合的引号或转义"
+
+cli_invalid_value = "无效值"
+
+cli_cache_values = "RAM 缓存接受一至两个数值，单位 GB"
+
+cli_log_pairs = "请按 LEVEL PATH 成对填写"
+
+cli_custom_gpu = "自定义 CUDA 设备选择…"
+
+cli_all_gpu = "全部可见 CUDA 设备"
+
+cli_gpu_input = "CUDA 设备：0、0,1 或 all"
+
+cli_launch_error = "无法启动：请修正参数错误"
+
+cli_omitted = "部分设置不可用，已省略；详见 ComfyUI 设置"
+
+cli_inactive = "未传递参数，遵循 ComfyUI 默认值或关联开关"
+
+cs_vram_headroom = "额外显存余量"
+
+cs_vram_headroom_desc = "DynamicVRAM 在默认余量之外额外保持空闲的显存，单位 GB。"
+
+cs_disable_nvml_pressure = "禁用 NVML 压力检测"
+
+cs_disable_nvml_pressure_desc = "使用 CUDA 而非 NVML 检测 DynamicVRAM 显存压力。"
+
+cs_fast_disk = "快速磁盘"
+
+cs_fast_disk_desc = "优先使用磁盘支持的动态加载与卸载，而非未固定内存，适用于高速 NVMe。"
+
+cs_disable_fast_disk = "禁用快速磁盘"
+
+cs_disable_fast_disk_desc = "禁用磁盘支持的动态加载与卸载，优先于快速磁盘开关。"
+
+cs_disable_cuda_graphs = "禁用 CUDA Graphs"
+
+cs_disable_cuda_graphs_desc = "禁用 Comfy 模型编译器使用的 CUDA Graphs。"
+
+cs_disable_comfy_compiler = "禁用 Comfy 编译器"
+
+cs_disable_comfy_compiler_desc = "禁用 Comfy 模型编译器及其 CUDA Graphs 功能。"
+
+cs_default_device = "默认设备编号"
+
+cs_default_device_desc = "指定首选设备编号，不隐藏其他设备。显式 CUDA 设备选择优先；all 保留已有可见设备。"
+
+cs_oneapi_device_selector = "oneAPI 设备选择器"
+
+cs_oneapi_device_selector_desc = "为当前 ComfyUI 进程设置 ONEAPI_DEVICE_SELECTOR。"
+
+cs_fast_features = "快速优化项目"
+
+cs_fast_features_desc = "以空格分隔 fp16_accumulation、fp8_matrix_mult、cublas_ops、autotune。需启用快速优化；留空启用全部。"
+
+cs_force_output_rerun = "强制重新执行输出节点"
+
+cs_force_output_rerun_desc = "重新执行已缓存的输出节点以恢复文件；上游节点保持缓存，不重复调用付费 API 节点。"
+
+cs_disabled_nodes_config = "禁用节点配置"
+
+cs_disabled_nodes_config_desc = "列出待禁用节点 ID 的 YAML 文件路径。单一路径无需额外加引号。"
+
+cs_disable_partner_nodes = "禁用合作伙伴节点"
+
+cs_disable_partner_nodes_desc = "禁用付费 API 节点，保留前端联网能力。离线模式也会禁用这些节点。"
+
+cs_enable_agent = "启用 Agent"
+
+cs_enable_agent_desc = "启用 ComfyUI Agent 功能。"
+
+cs_models_directory = "模型目录"
+
+cs_models_directory_desc = "已存在的模型目录，覆盖基础目录下的模型目录。单一路径无需额外加引号。"
+
+cs_previews_directory = "资产预览目录"
+
+cs_previews_directory_desc = "生成的资产预览目录，覆盖基础目录设置。单一路径无需额外加引号。"
+
+cs_disable_triton_backend = "禁用 Triton 后端"
+
+cs_disable_triton_backend_desc = "强制禁用 comfy-kitchen Triton 后端，优先于启用开关。"
+
+cs_disable_assets = "禁用资产系统"
+
+cs_disable_assets_desc = "强制禁用资产系统，优先于启用资产开关及独立包默认行为。"
+
+cs_enable_asset_hashing = "启用资产哈希"
+
+cs_enable_asset_hashing_desc = "扫描资产时计算 blake3 哈希。需启用资产系统，会增加扫描开销；API 上传始终计算哈希。"
+
+cs_debug_hang = "调试卡顿"
+
+cs_debug_hang_desc = "按 Ctrl+C 时输出堆栈，辅助排查卡顿。"
+
+cs_assert_graph_breaks = "断言计算图中断"
+
+cs_assert_graph_breaks_desc = "Comfy 模型编译器遇到计算图中断时报错，适用于调试。"
+
+cs_disable_product_tips = "禁用产品提示"
+
+cs_disable_product_tips_desc = "隐藏控制台中的 Comfy-Org 新产品提示。"
+
+cs_feature_flags = "功能标志"
+
+cs_feature_flags_desc = "以空格分隔 KEY 或 KEY=VALUE，含空格的条目需加引号。每个条目生成一个 --feature-flag。"
+
+cs_verbose_files = "日志文件输出"
+
+cs_verbose_files_desc = "按 LEVEL PATH 成对填写，例如 DEBUG \"logs/debug output.log\" INFO logs/info.log。含空格的路径需加引号。"

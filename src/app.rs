@@ -6,7 +6,7 @@
 
 use crate::core::config::{Config, CrashExitAction, NormalExitAction};
 use crate::core::schema::Schema;
-use crate::core::{env, i18n, log_bus, process, schema, theme};
+use crate::core::{env, i18n, log_bus, process, theme};
 use crate::screens::{
     comfy_settings::ComfySettings, launcher_logs::LauncherLogs,
     launcher_settings::LauncherSettings, main_launcher::MainLauncher, tutorial::Tutorial,
@@ -159,6 +159,9 @@ pub struct App {
     pub should_quit: bool,
     /// Flag set when the application should launch ComfyUI after exit.
     pub should_launch: bool,
+    cli: crate::core::comfy_cli::State,
+    launch_notice: Option<crate::widgets::popup::notice::Notice>,
+    notice_area: Cell<Rect>,
     /// Virtualenv root to activate after the run loop exits, consumed by
     /// `main.rs`.
     pub should_activate: Option<std::path::PathBuf>,
@@ -248,6 +251,9 @@ impl App {
             tutorial,
             should_quit: false,
             should_launch: false,
+            cli: Default::default(),
+            launch_notice: None,
+            notice_area: Cell::new(Rect::default()),
             should_activate: None,
             focus_menu: true,
             body_inner: Cell::new(Rect::default()),
@@ -318,6 +324,80 @@ impl App {
         changed |= self.version.tick(&self.cfg);
         if self.version.take_repo_changed() {
             self.main.invalidate_info();
+            self.cli.invalidate();
+        }
+        let cli_changed = self.cli.tick(&self.cfg, &self.schema);
+        if cli_changed {
+            changed = true;
+            self.comfy.view.statuses.clear();
+            if let Some(result) = &self.cli.result {
+                self.main.argument_status = result
+                    .omitted
+                    .iter()
+                    .map(|key| {
+                        self.schema
+                            .tabs
+                            .iter()
+                            .flat_map(|tab| &tab.fields)
+                            .find(|field| &field.key == key)
+                            .map(|field| i18n::t(&field.name))
+                            .unwrap_or_else(|| key.clone())
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                self.main.run_command = if result.errors.is_empty() {
+                    crate::core::comfy_cli::command_text(&self.cfg, result)
+                } else {
+                    format!("{}: {}", i18n::t("cli_launch_error"), result.diagnostic())
+                };
+                self.comfy.view.status_default = if result.errors.is_empty() {
+                    i18n::t("cli_inactive")
+                } else {
+                    result.diagnostic()
+                };
+                for key in result.fields.keys() {
+                    self.comfy
+                        .view
+                        .statuses
+                        .insert(key.clone(), result.field_text(key));
+                }
+            } else {
+                self.main.argument_status.clear();
+                self.main.run_command = i18n::t("cli_checking");
+                self.comfy.view.status_default = i18n::t("cli_checking");
+            }
+        }
+        if self.cli.launch_requested && !self.should_quit {
+            if let Some(result) = &self.cli.result {
+                self.cli.launch_requested = false;
+                if result.errors.is_empty() {
+                    for key in &result.omitted {
+                        crate::core::log_bus::push(
+                            "launch",
+                            format!("{key}: {}", result.field_text(key)),
+                        );
+                    }
+                    self.should_launch = true;
+                } else {
+                    let detail = result.diagnostic();
+                    crate::core::log_bus::push("launch", &detail);
+                    self.launch_notice = Some(crate::widgets::popup::notice::Notice::new(
+                        i18n::t("cli_launch_error"),
+                        detail,
+                        None,
+                    ));
+                }
+                changed = true;
+            }
+        }
+        if self
+            .launch_notice
+            .as_mut()
+            .and_then(|notice| notice.tick())
+            .is_some()
+        {
+            self.launch_notice = None;
+            changed = true;
         }
         changed |= self
             .main
@@ -476,6 +556,10 @@ impl App {
         }
 
         f.render_widget(Paragraph::new(hint_lines_v), v[2]);
+        if let Some(notice) = &self.launch_notice {
+            self.notice_area.set(area);
+            notice.render(f, area);
+        }
     }
 
     /// Handles a key event.
@@ -504,9 +588,15 @@ impl App {
             return;
         }
 
-        // F5 triggers a ComfyUI launch from anywhere.
+        if let Some(notice) = &mut self.launch_notice {
+            if notice.on_key(k.code).is_some() {
+                self.launch_notice = None;
+            }
+            return;
+        }
+        // F5 triggers the same validated launch as the button.
         if matches!(k.code, KeyCode::F(5)) {
-            self.should_launch = true;
+            self.cli.request_launch();
             return;
         }
 
@@ -606,6 +696,12 @@ impl App {
 
     /// Handles a mouse event.
     pub fn on_mouse(&mut self, m: MouseEvent) {
+        if let Some(notice) = &mut self.launch_notice {
+            if notice.on_mouse(m, self.notice_area.get()).is_some() {
+                self.launch_notice = None;
+            }
+            return;
+        }
         if self.viewport_mode.get() == ViewportMode::TooSmall {
             return;
         }
@@ -879,7 +975,7 @@ impl App {
         match act {
             A::None => {}
             A::Launch => {
-                self.should_launch = true;
+                self.cli.request_launch();
             }
             A::ActivateVenv(p) => {
                 self.should_activate = Some(p);
@@ -912,6 +1008,9 @@ impl App {
         if self.screen != next && next == Screen::LauncherLogs {
             self.logs.on_enter();
         }
+        if self.screen != next && matches!(next, Screen::Main | Screen::ComfySettings) {
+            self.cli.invalidate();
+        }
         self.screen = next;
     }
 
@@ -920,7 +1019,13 @@ impl App {
     /// launch path; other combinations supervise the child and return a final
     /// disposition to `main.rs`.
     pub fn do_launch(self) -> LaunchOutcome {
-        let args = schema::build_cli_args(&self.schema, &self.cfg.comfy_settings);
+        let args = self
+            .cli
+            .result
+            .as_ref()
+            .expect("launch requires validated arguments")
+            .argv
+            .clone();
         let env = env::build(&self.cfg.network);
         let python = std::path::Path::new(&self.cfg.general.python);
         let comfy_dir = std::path::Path::new(&self.cfg.general.comfyui_dir);

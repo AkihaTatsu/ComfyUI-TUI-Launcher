@@ -21,7 +21,8 @@ Python environment. Input remains blocked until its outcome is known.
 ## Repository changed
 
 A notification emitted only after a successful or partially successful
-mutation. It invalidates the cached information shown on the main screen.
+mutation. It invalidates the cached information shown on the main screen and the
+prepared ComfyUI arguments.
 
 ## Runtime Git configuration
 
@@ -38,3 +39,15 @@ mouse hit-testing resume only after a valid resize and terminal clear.
 
 Log-view behaviour that keeps the newest line visible until the user scrolls
 up. Rendering copies only the visible window from the in-memory ring.
+
+## Prepared launch
+
+The argument vector, field statuses, omitted managed settings, and diagnostics
+produced by the selected ComfyUI parser in a background task. The settings screen,
+command preview, and launch gate share this result for the current configuration.
+
+## Unavailable setting
+
+A managed field whose flag, value choice, or argument shape is unsupported by the
+selected ComfyUI version. Its value stays saved but its arguments are omitted.
+Invalid values and conflicting supported arguments instead block launch.

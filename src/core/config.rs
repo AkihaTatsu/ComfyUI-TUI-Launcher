@@ -406,15 +406,15 @@ impl Config {
     }
 
     /// Sets one ComfyUI setting and persists the change.
-    pub fn set_comfy(&mut self, key: &str, v: Value) {
+    pub fn set_comfy(&mut self, key: &str, v: Value) -> Result<()> {
         self.comfy_settings.insert(key.to_string(), v);
-        let _ = self.save();
+        self.save()
     }
 
     /// Clears every ComfyUI setting override and persists the change.
-    pub fn reset_comfy_to_factory(&mut self) {
+    pub fn reset_comfy_to_factory(&mut self) -> Result<()> {
         self.comfy_settings.clear();
-        let _ = self.save();
+        self.save()
     }
 
     /// Returns the current value for a ComfyUI setting, if one was stored.

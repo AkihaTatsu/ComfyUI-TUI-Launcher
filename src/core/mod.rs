@@ -5,6 +5,8 @@
 
 /// System clipboard access.
 pub mod clipboard;
+/// Native ComfyUI argument inspection and launch preparation.
+pub mod comfy_cli;
 /// Read-only inspection of a ComfyUI installation.
 pub mod comfy_info;
 /// Persistent launcher and ComfyUI configuration files.
@@ -15,7 +17,7 @@ pub mod env;
 pub mod extension_registry;
 /// Wrappers around the `git` command-line.
 pub mod git;
-/// Runtime GPU detection via the configured Python interpreter.
+/// System GPU enumeration; availability is determined by ComfyUI.
 pub mod gpu;
 /// Embedded localisation catalogues and lookup.
 pub mod i18n;

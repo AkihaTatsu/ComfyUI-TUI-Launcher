@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [master]
   pull_request:
 
 jobs:
@@ -11,6 +11,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
+        features: ["", portable]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -18,20 +19,31 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
       - run: cargo fmt --check
-      - run: cargo clippy --all-targets -- -D warnings
-      - run: cargo test --all-targets
+      - name: Check, test and build
+        shell: bash
+        env:
+          FEATURES: ${{ matrix.features }}
+        run: |
+          args=()
+          if [ -n "$FEATURES" ]; then args+=(--features "$FEATURES"); fi
+          cargo clippy --locked --all-targets "${args[@]}" -- -D warnings
+          cargo test --locked --all-targets "${args[@]}"
+          python scripts/test-comfyui-cli.py
+          cargo build --locked --release "${args[@]}"
       - name: Test clipboard through default tmux isolation
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && matrix.features == ''
         run: bash scripts/test-clipboard-multiplexers.sh ssh tmux
-      - run: cargo build --release
       - uses: actions/upload-artifact@v4
         with:
-          name: comfyui-tui-launcher-${{ matrix.os }}
+          name: comfyui-tui-launcher-${{ matrix.os }}-${{ matrix.features || 'system' }}
           path: |
             target/release/comfyui-tui-launcher
             target/release/comfyui-tui-launcher.exe
-          if-no-files-found: ignore
+          if-no-files-found: error
 
   bsd-check:
     name: Check ${{ matrix.target }}
@@ -51,4 +63,4 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ matrix.target }}
-      - run: cargo check --target ${{ matrix.target }}
+      - run: cargo check --locked --target ${{ matrix.target }}

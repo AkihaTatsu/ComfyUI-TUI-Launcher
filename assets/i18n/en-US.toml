@@ -259,9 +259,9 @@ cs_tab_logging_advanced = "Logging & Advanced"
 
 # Performance
 cs_gpu                           = "GPU Selection"
-cs_gpu_desc                      = "Select which GPU device to use for computation. Auto-detected from the configured Python environment."
+cs_gpu_desc = "Select a device or enter CUDA device IDs/all. Hardware is enumerated using system tools; Python backend availability is not inferred. Default lets ComfyUI choose."
 cs_vram                          = "VRAM Mode"
-cs_vram_desc                     = "How aggressively to offload tensors between VRAM and RAM. Lower modes save VRAM but slow generation as models swap in and out."
+cs_vram_desc = "Select a memory mode. Mutually exclusive with GPU Only and CPU mode in the device picker. Low VRAM has no effect while dynamic VRAM is enabled."
 cs_vram_default                  = "Default (auto)"
 cs_vram_highvram                 = "High VRAM"
 cs_vram_lowvram                  = "Low VRAM"
@@ -290,7 +290,7 @@ cs_disable_mmap_desc             = "Don't use mmap when loading safetensors. Fix
 cs_disable_pinned_memory         = "Disable Pinned Memory"
 cs_disable_pinned_memory_desc    = "Don't use pinned host memory for transfers. Lowers RAM overhead but slows CPU-GPU data movement."
 cs_fast                          = "Fast Optimizations"
-cs_fast_desc                     = "Enable all experimental performance features. Speeds up generation but may introduce visual artifacts."
+cs_fast_desc = "Enable experimental optimizations that may affect quality or stability. Empty Fast Features enables all; otherwise only the listed features are enabled."
 
 # Precision
 cs_force_precision               = "Force Precision"
@@ -299,7 +299,7 @@ cs_force_precision_default       = "Default"
 cs_force_precision_fp16          = "Force fp16"
 cs_force_precision_fp32          = "Force fp32"
 cs_unet_precision                = "UNet Precision"
-cs_unet_precision_desc           = "Precision used for the diffusion model. Lower precision cuts VRAM use and speeds sampling; too low may degrade detail."
+cs_unet_precision_desc = "Diffusion model precision. FP8 choices control weight storage; they do not guarantee all computation runs in FP8."
 cs_unet_precision_default        = "Default"
 cs_unet_precision_fp32           = "fp32"
 cs_unet_precision_bf16           = "bf16"
@@ -317,7 +317,7 @@ cs_vae_precision_bf16            = "bf16"
 cs_cpu_vae                       = "VAE on CPU"
 cs_cpu_vae_desc                  = "Run the VAE on the CPU instead of the GPU. Frees significant VRAM for larger models, but encoding and decoding will take noticeably longer."
 cs_text_encoder_precision        = "Text Encoder Precision"
-cs_text_encoder_precision_desc   = "Storage / compute precision for the text encoder. Lower precision reduces VRAM but may slightly affect prompt adherence."
+cs_text_encoder_precision_desc = "Text encoder weight storage precision. Computation may use a different precision."
 cs_text_encoder_precision_default = "Default"
 cs_text_encoder_precision_fp16   = "fp16"
 cs_text_encoder_precision_fp32   = "fp32"
@@ -348,14 +348,14 @@ cs_upcast_attention_dont         = "Disable all upcasting"
 
 # Cache
 cs_cache_strategy                = "Cache Strategy"
-cs_cache_strategy_desc           = "Top-level node caching mode (mutex with the LRU / RAM headroom fields below). Aggressive caching speeds re-runs but uses more RAM."
+cs_cache_strategy_desc = "Default follows the selected ComfyUI version. Classic, None, High RAM, explicit LRU and RAM-pressure settings are mutually exclusive."
 cs_cache_strategy_default        = "Default (RAM-pressure)"
 cs_cache_strategy_classic        = "Classic (aggressive)"
 cs_cache_strategy_none           = "None (recompute every run)"
 cs_cache_lru                     = "LRU Cache Size"
-cs_cache_lru_desc                = "Use LRU caching with N entries (overrides Strategy when non-empty). Higher values speed up repeated runs but consume more RAM."
+cs_cache_lru_desc = "Maximum number of cached node results. Mutually exclusive with other explicit cache modes; does not override them."
 cs_cache_ram                     = "RAM Cache Headroom (GB)"
-cs_cache_ram_desc                = "RAM-pressure headroom: 'ACTIVE' or 'ACTIVE INACTIVE'. Larger headroom avoids swapping but leaves less RAM for cached results."
+cs_cache_ram_desc = "One or two headroom values in GB: ACTIVE [INACTIVE]. Larger headroom leaves less RAM for cached results. Empty follows this ComfyUI version’s default; older versions may accept only one value."
 
 # Network
 cs_listen                        = "Listen Address"
@@ -384,8 +384,8 @@ cs_disable_all_custom_nodes      = "Disable All Custom Nodes"
 cs_disable_all_custom_nodes_desc = "Load only built-in nodes (useful for diagnosing extension issues). Speeds up startup and avoids crashes from broken extensions."
 cs_whitelist_custom_nodes        = "Whitelist Custom Nodes"
 cs_whitelist_custom_nodes_desc   = "Space-separated folder names to load even when 'Disable All' is on. Lets you isolate which extension causes a problem."
-cs_disable_api_nodes             = "Disable API Nodes"
-cs_disable_api_nodes_desc        = "Skip API nodes and prevent the frontend from contacting the internet. Improves security on shared or public instances."
+cs_disable_api_nodes = "Offline Mode"
+cs_disable_api_nodes_desc = "Restrict frontend internet access and disable partner nodes. Uses --offline, or the equivalent legacy --disable-api-nodes when required."
 cs_enable_manager                = "Enable ComfyUI-Manager"
 cs_enable_manager_desc           = "Turn on the bundled ComfyUI-Manager feature. Adds in-browser extension install and update capabilities."
 cs_disable_manager_ui            = "Disable Manager UI"
@@ -428,9 +428,9 @@ cs_verbose_critical              = "CRITICAL"
 cs_log_stdout                    = "Log to stdout"
 cs_log_stdout_desc               = "Send normal process output to stdout instead of stderr. Useful for piping logs to external monitoring tools."
 cs_dont_print_server             = "Don't Print Server"
-cs_dont_print_server_desc        = "Suppress server output. Keeps the console clean but hides request-level diagnostics."
+cs_dont_print_server_desc = "Suppress server startup/address messages, not all application logs."
 cs_deterministic                 = "Deterministic Mode"
-cs_deterministic_desc            = "Use slower but reproducible PyTorch algorithms. Guarantees identical outputs for the same seed, at the cost of speed."
+cs_deterministic_desc = "Use deterministic PyTorch algorithms where possible. This does not guarantee identical images in every case."
 cs_cuda_malloc                   = "Enable CUDA Malloc"
 cs_cuda_malloc_desc              = "Enable cudaMallocAsync. Reduces memory fragmentation and can improve throughput, but some older CUDA drivers are not compatible. The two CUDA Malloc switches are mutually exclusive; enabling both causes argument parsing to fail and prevents ComfyUI from starting."
 cs_disable_cuda_malloc           = "Disable CUDA Malloc"
@@ -456,4 +456,132 @@ cs_database_url_desc             = "SQLAlchemy URL (e.g. sqlite:///:memory:)"
 cs_force_non_blocking            = "Force Non-Blocking Ops"
 cs_force_non_blocking_desc       = "Non-blocking tensor ops (may help on non-Nvidia, can break some workflows). Can improve throughput on AMD/Intel GPUs."
 cs_extra_args                    = "Extra Arguments"
-cs_extra_args_desc               = "Free-form arguments appended verbatim to the launch command"
+cs_extra_args_desc = "Additional arguments parsed with shell-style quoting; no shell expansion. Errors must be corrected and are never automatically omitted."
+
+cs_high_ram = "High RAM"
+
+cs_cross_attention_ck = "Comfy Kitchen"
+
+cs_verbose_detail = "Detail"
+
+cli_status_unsupported = "Unavailable in this ComfyUI; omitted at launch"
+
+cli_status_active = "Argument enabled"
+
+cli_status_invalid = "Invalid setting"
+
+cli_checking = "Checking ComfyUI arguments…"
+
+cli_probe_failed = "ComfyUI argument check failed"
+
+cli_invalid_quotes = "Unclosed quote or escape in argument list"
+
+cli_invalid_value = "Invalid value"
+
+cli_cache_values = "Cache RAM accepts one or two numeric GB values"
+
+cli_log_pairs = "Enter complete LEVEL PATH pairs"
+
+cli_custom_gpu = "Custom CUDA device selection…"
+
+cli_all_gpu = "All visible CUDA devices"
+
+cli_gpu_input = "CUDA devices: 0, 0,1 or all"
+
+cli_launch_error = "Cannot launch: correct the argument errors"
+
+cli_omitted = "Some settings are unavailable and omitted; see ComfyUI Settings"
+
+cli_inactive = "No argument emitted; follows ComfyUI defaults or its parent setting"
+
+cs_vram_headroom = "Extra VRAM Headroom"
+
+cs_vram_headroom_desc = "Extra free VRAM to maintain for DynamicVRAM, in GB, above its default allowance."
+
+cs_disable_nvml_pressure = "Disable NVML Pressure"
+
+cs_disable_nvml_pressure_desc = "Use CUDA instead of NVML to measure DynamicVRAM memory pressure."
+
+cs_fast_disk = "Fast Disk"
+
+cs_fast_disk_desc = "Prefer disk-backed dynamic loading and offload over unpinned RAM; intended for fast NVMe storage."
+
+cs_disable_fast_disk = "Disable Fast Disk"
+
+cs_disable_fast_disk_desc = "Disable disk-backed dynamic loading and offload. Overrides Fast Disk."
+
+cs_disable_cuda_graphs = "Disable CUDA Graphs"
+
+cs_disable_cuda_graphs_desc = "Disable CUDA graphs used by the Comfy model compiler."
+
+cs_disable_comfy_compiler = "Disable Comfy Compiler"
+
+cs_disable_comfy_compiler_desc = "Disable the Comfy model compiler, including its CUDA graph feature."
+
+cs_default_device = "Default Device"
+
+cs_default_device_desc = "Preferred device index without hiding other devices. Explicit CUDA device selection takes precedence; all leaves visibility unchanged."
+
+cs_oneapi_device_selector = "oneAPI Device Selector"
+
+cs_oneapi_device_selector_desc = "Set ONEAPI_DEVICE_SELECTOR for this ComfyUI process."
+
+cs_fast_features = "Fast Features"
+
+cs_fast_features_desc = "Space-separated selections: fp16_accumulation, fp8_matrix_mult, cublas_ops, autotune. Requires Fast; empty enables all."
+
+cs_force_output_rerun = "Force Output Rerun"
+
+cs_force_output_rerun_desc = "Re-run cached output nodes to recreate files. Upstream nodes remain cached; paid API nodes are excluded."
+
+cs_disabled_nodes_config = "Disabled Nodes Config"
+
+cs_disabled_nodes_config_desc = "Path to a YAML file listing node IDs to disable. Enter a single path without surrounding quotes."
+
+cs_disable_partner_nodes = "Disable Partner Nodes"
+
+cs_disable_partner_nodes_desc = "Disable paid API nodes while preserving frontend internet access. Offline mode also disables these nodes."
+
+cs_enable_agent = "Enable Agent"
+
+cs_enable_agent_desc = "Enable the ComfyUI agent feature."
+
+cs_models_directory = "Models Directory"
+
+cs_models_directory_desc = "Existing models directory; overrides the models folder under Base Directory. A single path needs no surrounding quotes."
+
+cs_previews_directory = "Asset Previews Directory"
+
+cs_previews_directory_desc = "Directory for generated asset previews; overrides Base Directory. A single path needs no surrounding quotes."
+
+cs_disable_triton_backend = "Disable Triton Backend"
+
+cs_disable_triton_backend_desc = "Force-disable the comfy-kitchen Triton backend, overriding Enable Triton Backend."
+
+cs_disable_assets = "Disable Assets"
+
+cs_disable_assets_desc = "Disable the assets system even when Enable Assets or the standalone build enables it."
+
+cs_enable_asset_hashing = "Enable Asset Hashing"
+
+cs_enable_asset_hashing_desc = "Compute blake3 hashes during asset scanning. Requires the assets system and adds scanning cost; API uploads are always hashed."
+
+cs_debug_hang = "Debug Hangs"
+
+cs_debug_hang_desc = "Dump stack traces on Ctrl+C to diagnose hangs."
+
+cs_assert_graph_breaks = "Assert Graph Breaks"
+
+cs_assert_graph_breaks_desc = "Fail when the Comfy model compiler encounters a graph break; intended for debugging."
+
+cs_disable_product_tips = "Disable Product Tips"
+
+cs_disable_product_tips_desc = "Hide console tips about new Comfy-Org products."
+
+cs_feature_flags = "Feature Flags"
+
+cs_feature_flags_desc = "Space-separated KEY or KEY=VALUE entries; quote entries containing spaces. Emits one --feature-flag per entry."
+
+cs_verbose_files = "Log File Outputs"
+
+cs_verbose_files_desc = "LEVEL PATH pairs, e.g. DEBUG \"logs/debug output.log\" INFO logs/info.log. Quote paths containing spaces."

@@ -105,6 +105,41 @@ mod tests {
     use super::*;
 
     #[test]
+    fn comfy_schema_and_diagnostic_translations_are_complete() {
+        let schema: crate::core::schema::Schema =
+            toml::from_str(crate::core::schema::DEFAULT_SCHEMA).unwrap();
+        let reference: HashMap<String, String> =
+            toml::from_str(lookup_text("en-US").unwrap()).unwrap();
+        for (code, text) in LOCALES {
+            let catalogue: HashMap<String, String> = toml::from_str(text).unwrap();
+            let mut keys: Vec<&str> = reference
+                .keys()
+                .filter(|key| key.starts_with("cli_"))
+                .map(String::as_str)
+                .collect();
+            for tab in &schema.tabs {
+                keys.push(&tab.name);
+                for field in &tab.fields {
+                    keys.extend([field.name.as_str(), field.desc.as_str()]);
+                    if let crate::core::schema::FieldType::Choice { options } = &field.ty {
+                        keys.extend(options.iter().map(|option| option.label.as_str()));
+                    }
+                }
+            }
+            for key in keys {
+                assert!(
+                    !catalogue
+                        .get(key)
+                        .unwrap_or_else(|| panic!("{code}: missing {key}"))
+                        .trim()
+                        .is_empty(),
+                    "{code}: empty {key}"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn every_embedded_locale_parses_and_has_storage_keys() {
         for (code, text) in LOCALES {
             let catalogue: HashMap<String, String> = toml::from_str(text)

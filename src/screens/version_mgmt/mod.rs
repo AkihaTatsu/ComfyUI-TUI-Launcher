@@ -572,8 +572,7 @@ impl VersionMgmt {
         }
         let mut changed = false;
         let mut to_apply: Vec<TaskResult> = Vec::new();
-        let mut finished: Option<(TaskKind, TaskOutcome, bool, Vec<String>, Option<PathBuf>)> =
-            None;
+        let mut finished = None;
         let mut new_warnings = Vec::new();
         if let Some(p) = slot {
             loop {
@@ -872,10 +871,7 @@ impl VersionMgmt {
             self.install.actions_menu = None;
             return true;
         }
-        if self.core.eat_search_esc() {
-            return true;
-        }
-        false
+        self.core.eat_search_esc()
     }
 
     fn queue_kind(&mut self, kind: TaskKind) {

@@ -1,6 +1,6 @@
 # Dynamic schema for the "ComfyUI Settings" screen.
 # Top-level [[tab]] entries become sub-tabs. Each [[tab.field]] becomes a row.
-# Field types: "toggle", "choice", "custom".
+# Field types: "toggle", "choice", "custom", "gpu_choice".
 #
 # String VALUES in `name`, `desc`, `label`, and tab `name` are i18n KEYS,
 # not display text — resolved through `core::i18n::t()` at render time.
@@ -16,7 +16,10 @@
 #   - For "toggle" fields, `default = false` and `cli` is the bare flag.
 #   - For "custom" fields, `default = ""` and `cli` substitutes `{value}`.
 #
-# Flag set mirrors comfy/cli_args.py as of ComfyUI 0.22+.
+# Flag baseline: ComfyUI 77a66bf383752e8de414fded865bbe72d27e7e7f (2026-11-30).
+# Availability and accepted forms are checked against the selected installation.
+# Text argument_mode: single (default), list, repeat, pairs, raw.
+# Only list/repeat/pairs/raw inputs use shell-style quoting; no shell is run.
 
 # ─── Performance ────────────────────────────────────────────────────────────
 [[tab]]
@@ -63,6 +66,7 @@ default = false
 
 [[tab.field]]
 key = "reserve_vram"
+value_type = "float"
 name = "cs_reserve_vram"
 desc = "cs_reserve_vram_desc"
 type = "custom"
@@ -95,6 +99,7 @@ default = false
 
 [[tab.field]]
 key = "async_offload"
+value_type = "int"
 name = "cs_async_offload"
 desc = "cs_async_offload_desc"
 type = "custom"
@@ -150,6 +155,81 @@ cli = "--fast"
 default = false
 
 # ─── Precision ──────────────────────────────────────────────────────────────
+[[tab.field]]
+key = "vram_headroom"
+name = "cs_vram_headroom"
+desc = "cs_vram_headroom_desc"
+type = "custom"
+cli = "--vram-headroom {value}"
+default = ""
+value_type = "float"
+
+[[tab.field]]
+key = "disable_nvml_pressure"
+name = "cs_disable_nvml_pressure"
+desc = "cs_disable_nvml_pressure_desc"
+type = "toggle"
+cli = "--disable-nvml-pressure"
+default = false
+
+[[tab.field]]
+key = "fast_disk"
+name = "cs_fast_disk"
+desc = "cs_fast_disk_desc"
+type = "toggle"
+cli = "--fast-disk"
+default = false
+
+[[tab.field]]
+key = "disable_fast_disk"
+name = "cs_disable_fast_disk"
+desc = "cs_disable_fast_disk_desc"
+type = "toggle"
+cli = "--disable-fast-disk"
+default = false
+
+[[tab.field]]
+key = "disable_cuda_graphs"
+name = "cs_disable_cuda_graphs"
+desc = "cs_disable_cuda_graphs_desc"
+type = "toggle"
+cli = "--disable-cuda-graphs"
+default = false
+
+[[tab.field]]
+key = "disable_comfy_compiler"
+name = "cs_disable_comfy_compiler"
+desc = "cs_disable_comfy_compiler_desc"
+type = "toggle"
+cli = "--disable-comfy-compiler"
+default = false
+
+[[tab.field]]
+key = "default_device"
+name = "cs_default_device"
+desc = "cs_default_device_desc"
+type = "custom"
+cli = "--default-device {value}"
+default = ""
+value_type = "int"
+
+[[tab.field]]
+key = "oneapi_device_selector"
+name = "cs_oneapi_device_selector"
+desc = "cs_oneapi_device_selector_desc"
+type = "custom"
+cli = "--oneapi-device-selector {value}"
+default = ""
+
+[[tab.field]]
+key = "fast_features"
+name = "cs_fast_features"
+desc = "cs_fast_features_desc"
+type = "custom"
+cli = "--fast {value}"
+default = ""
+argument_mode = "list"
+
 [[tab]]
 name = "cs_tab_precision"
 
@@ -301,6 +381,9 @@ label = "cs_cross_attention_sage"
 [[tab.field.option]]
 value = "use-flash-attention"
 label = "cs_cross_attention_flash"
+[[tab.field.option]]
+value = "use-ck-attention"
+label = "cs_cross_attention_ck"
 
 [[tab.field]]
 key = "disable_xformers"
@@ -347,9 +430,13 @@ label = "cs_cache_strategy_classic"
 [[tab.field.option]]
 value = "cache-none"
 label = "cs_cache_strategy_none"
+[[tab.field.option]]
+value = "high-ram"
+label = "cs_high_ram"
 
 [[tab.field]]
 key = "cache_lru"
+value_type = "int"
 name = "cs_cache_lru"
 desc = "cs_cache_lru_desc"
 type = "custom"
@@ -358,6 +445,8 @@ default = ""
 
 [[tab.field]]
 key = "cache_ram"
+value_type = "float"
+argument_mode = "list"
 name = "cs_cache_ram"
 desc = "cs_cache_ram_desc"
 type = "custom"
@@ -365,6 +454,14 @@ cli = "--cache-ram {value}"
 default = ""
 
 # ─── Network ────────────────────────────────────────────────────────────────
+[[tab.field]]
+key = "force_output_rerun"
+name = "cs_force_output_rerun"
+desc = "cs_force_output_rerun_desc"
+type = "toggle"
+cli = "--force-output-rerun"
+default = false
+
 [[tab]]
 name = "cs_tab_network"
 
@@ -378,6 +475,7 @@ default = ""
 
 [[tab.field]]
 key = "port"
+value_type = "int"
 name = "cs_port"
 desc = "cs_port_desc"
 type = "custom"
@@ -394,6 +492,7 @@ default = ""
 
 [[tab.field]]
 key = "max_upload_size"
+value_type = "float"
 name = "cs_max_upload_size"
 desc = "cs_max_upload_size_desc"
 type = "custom"
@@ -462,6 +561,7 @@ default = false
 
 [[tab.field]]
 key = "whitelist_custom_nodes"
+argument_mode = "list"
 name = "cs_whitelist_custom_nodes"
 desc = "cs_whitelist_custom_nodes_desc"
 type = "custom"
@@ -473,7 +573,7 @@ key = "disable_api_nodes"
 name = "cs_disable_api_nodes"
 desc = "cs_disable_api_nodes_desc"
 type = "toggle"
-cli = "--disable-api-nodes"
+cli = "--offline"
 default = false
 
 [[tab.field]]
@@ -522,6 +622,7 @@ label = "cs_preview_method_taesd"
 
 [[tab.field]]
 key = "preview_size"
+value_type = "int"
 name = "cs_preview_size"
 desc = "cs_preview_size_desc"
 type = "custom"
@@ -537,6 +638,30 @@ cli = "--disable-metadata"
 default = false
 
 # ─── Paths ──────────────────────────────────────────────────────────────────
+[[tab.field]]
+key = "disabled_nodes_config"
+name = "cs_disabled_nodes_config"
+desc = "cs_disabled_nodes_config_desc"
+type = "custom"
+cli = "--disabled-nodes-config {value}"
+default = ""
+
+[[tab.field]]
+key = "disable_partner_nodes"
+name = "cs_disable_partner_nodes"
+desc = "cs_disable_partner_nodes_desc"
+type = "toggle"
+cli = "--disable-partner-nodes"
+default = false
+
+[[tab.field]]
+key = "enable_agent"
+name = "cs_enable_agent"
+desc = "cs_enable_agent_desc"
+type = "toggle"
+cli = "--enable-agent"
+default = false
+
 [[tab]]
 name = "cs_tab_paths"
 
@@ -582,6 +707,7 @@ default = ""
 
 [[tab.field]]
 key = "extra_model_paths_config"
+argument_mode = "list"
 name = "cs_extra_model_paths_config"
 desc = "cs_extra_model_paths_config_desc"
 type = "custom"
@@ -589,6 +715,22 @@ cli = "--extra-model-paths-config {value}"
 default = ""
 
 # ─── Logging & Advanced ─────────────────────────────────────────────────────
+[[tab.field]]
+key = "models_directory"
+name = "cs_models_directory"
+desc = "cs_models_directory_desc"
+type = "custom"
+cli = "--models-directory {value}"
+default = ""
+
+[[tab.field]]
+key = "previews_directory"
+name = "cs_previews_directory"
+desc = "cs_previews_directory_desc"
+type = "custom"
+cli = "--previews-directory {value}"
+default = ""
+
 [[tab]]
 name = "cs_tab_logging_advanced"
 
@@ -605,6 +747,9 @@ label = "cs_verbose_info"
 [[tab.field.option]]
 value = "DEBUG"
 label = "cs_verbose_debug"
+[[tab.field.option]]
+value = "DETAIL"
+label = "cs_verbose_detail"
 [[tab.field.option]]
 value = "WARNING"
 label = "cs_verbose_warning"
@@ -733,8 +878,75 @@ default = false
 
 [[tab.field]]
 key = "extra_args"
+argument_mode = "raw"
 name = "cs_extra_args"
 desc = "cs_extra_args_desc"
 type = "custom"
 cli = "{value}"
 default = ""
+
+[[tab.field]]
+key = "disable_triton_backend"
+name = "cs_disable_triton_backend"
+desc = "cs_disable_triton_backend_desc"
+type = "toggle"
+cli = "--disable-triton-backend"
+default = false
+
+[[tab.field]]
+key = "disable_assets"
+name = "cs_disable_assets"
+desc = "cs_disable_assets_desc"
+type = "toggle"
+cli = "--disable-assets"
+default = false
+
+[[tab.field]]
+key = "enable_asset_hashing"
+name = "cs_enable_asset_hashing"
+desc = "cs_enable_asset_hashing_desc"
+type = "toggle"
+cli = "--enable-asset-hashing"
+default = false
+
+[[tab.field]]
+key = "debug_hang"
+name = "cs_debug_hang"
+desc = "cs_debug_hang_desc"
+type = "toggle"
+cli = "--debug-hang"
+default = false
+
+[[tab.field]]
+key = "assert_graph_breaks"
+name = "cs_assert_graph_breaks"
+desc = "cs_assert_graph_breaks_desc"
+type = "toggle"
+cli = "--assert-graph-breaks"
+default = false
+
+[[tab.field]]
+key = "disable_product_tips"
+name = "cs_disable_product_tips"
+desc = "cs_disable_product_tips_desc"
+type = "toggle"
+cli = "--disable-product-tips"
+default = false
+
+[[tab.field]]
+key = "feature_flags"
+name = "cs_feature_flags"
+desc = "cs_feature_flags_desc"
+type = "custom"
+cli = "--feature-flag {value}"
+default = ""
+argument_mode = "repeat"
+
+[[tab.field]]
+key = "verbose_files"
+name = "cs_verbose_files"
+desc = "cs_verbose_files_desc"
+type = "custom"
+cli = "--verbose {value}"
+default = ""
+argument_mode = "pairs"

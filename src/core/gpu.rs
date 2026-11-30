@@ -94,18 +94,9 @@ pub fn last_detected() -> Vec<GpuInfo> {
     }
 }
 
-/// Returns a label for the "Default" GPU option that shows what ComfyUI
-/// would actually use, e.g. `"Default - CUDA GPU 0: NVIDIA GeForce RTX 5090 (32 GB)"`.
-///
-/// ComfyUI's default is the first CUDA/ROCm device, or MPS on macOS, or
-/// CPU if nothing else is available.
+/// The default choice delegates selection to ComfyUI, not system enumeration.
 pub fn default_label(default_text: &str) -> String {
-    let gpus = detect();
-    let first_gpu = gpus.iter().find(|g| g.backend != "cpu");
-    match first_gpu {
-        Some(g) => format!("{} - {}", default_text, g.display_label()),
-        None => default_text.to_string(),
-    }
+    default_text.to_string()
 }
 
 /// Clears the cached detection results so the next `detect` call re-runs
@@ -377,7 +368,7 @@ fn detect_windows(gpus: &mut Vec<GpuInfo>, seen: &mut HashSet<String>) {
             });
             dml_idx += 1;
         } else {
-            // AMD / Intel / other: DML is the available backend on Windows.
+            // Legacy DirectML candidates; the installed CLI decides availability.
             gpus.push(GpuInfo {
                 backend: "dml".to_string(),
                 id: dml_idx,

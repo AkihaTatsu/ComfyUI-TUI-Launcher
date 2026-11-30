@@ -11,13 +11,13 @@
 - **Manager-compatible node setup** - Node installs and source changes process Python dependencies and `install.py`, preferring the installed ComfyUI-Manager policy with a built-in fallback.
 - **Portable version** - Build with `--features portable` and everything the launcher owns lives under `<exe_dir>/local_data/`.
 - **Mouse and keyboard** - A full TUI with resize support; works with a mouse where the terminal allows it, fully operable by keyboard alone. Key bindings are provided below, which dynamically change according to the current focus, so that you do not need to remember any hotkeys.
-- **i18n support** - Switch the interface language instantly without restarting. Add your own by dropping a TOML file into `assets/i18n/`.
+- **i18n support** - Switch the interface language instantly without restarting. Translations are embedded at build time; see [Contributing](CONTRIBUTING.md) to add a locale.
 - **Mirrors and accelerations** - Configure your own GitHub, Huggingface, etc. proxy/mirror endpoints.
 - **Configurable process lifecycle** - Choose whether normal exits and crashes close the launcher, return to a fresh launcher screen, or automatically retry after crashes.
 
 ## Installation
 
-Prerequisites: a stable Rust toolchain (`rust-toolchain.toml` pins the exact version) and `git` on `PATH`.
+Prerequisites: a stable Rust toolchain (`rust-toolchain.toml` selects `stable`) and `git` on `PATH`.
 
 ```sh
 # System install - config lives in standard OS directories.
@@ -31,12 +31,25 @@ The binary lands at `target/release/comfyui-tui-launcher` (`.exe` on Windows). C
 
 ## Configuration
 
-| Mode     | Linux / macOS                          | Windows                                       |
-|----------|----------------------------------------|------------------------------------------------|
-| System   | `~/.config/comfyui-tui-launcher/`      | `%APPDATA%\comfyui-tui-launcher\`              |
-| Portable | `<exe_dir>/local_data/config/`         | `<exe_dir>\local_data\config\`                 |
+| Mode | Platform | Configuration directory |
+|------|----------|-------------------------|
+| System | Linux | `$XDG_CONFIG_HOME/comfyui-tui-launcher/` or `~/.config/comfyui-tui-launcher/` |
+| System | macOS | `~/Library/Application Support/comfyui-tui-launcher/` |
+| System | Windows | `%APPDATA%\comfyui-tui-launcher\` |
+| Portable | All | `<exe_dir>/local_data/config/` |
 
-The launcher never touches your ComfyUI directory or model files; its own config is fully separate.
+`launcher_config.toml` stores launcher preferences; `comfyui_config.toml` stores
+ComfyUI setting overrides. Settings schemas and translations are embedded in the
+binary. Launcher configuration is separate from ComfyUI; version-management and
+node-install actions modify the selected installation.
+
+ComfyUI settings are checked in the background with the selected installation's
+argument parser and Python interpreter. Unsupported managed settings stay saved
+and appear unavailable; invalid values, conflicting options, and unsupported
+extra arguments block launch with the original diagnostic. The displayed launch
+command and the launched process use the same checked arguments. See the
+[complete settings reference](docs/comfyui-settings.md) for input syntax,
+compatibility rules, and all available settings.
 
 ## Clipboard
 
