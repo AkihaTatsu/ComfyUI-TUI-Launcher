@@ -52,8 +52,6 @@ jobs:
       matrix:
         target:
           - x86_64-unknown-freebsd
-          - x86_64-unknown-netbsd
-          - x86_64-unknown-openbsd
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -64,3 +62,29 @@ jobs:
         with:
           key: ${{ matrix.target }}
       - run: cargo check --locked --target ${{ matrix.target }}
+
+  netbsd-check:
+    name: Check NetBSD
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: vmactions/netbsd-vm@v1
+        with:
+          prepare: |
+            /usr/sbin/pkg_add -u rust
+          run: |
+            set -eu
+            cargo check --locked
+
+  openbsd-check:
+    name: Check OpenBSD
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: vmactions/openbsd-vm@v1
+        with:
+          prepare: |
+            pkg_add rust
+          run: |
+            set -eu
+            cargo check --locked

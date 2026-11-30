@@ -94,7 +94,9 @@ above, `actionlint`, and `python scripts/check-release.py --tag v0.2.1`. Build a
 verify available local release binaries with that script as well.
 
 CI runs on `master` pushes and pull requests, checking system and portable builds
-on Linux, macOS, and Windows, plus BSD compile checks. A release tag runs checks
+on Linux, macOS, and Windows, plus BSD compile checks. FreeBSD is checked with a
+cross target; NetBSD and OpenBSD use native VMs and packaged Rust to supply their
+C toolchains and standard libraries. A release tag runs checks
 and builds for all six release assets. The publish job waits for all six, checks
 the exact filename set, binary architecture, and tag/package version, then
 publishes them together. Linux and Windows assets are x86-64; macOS assets are

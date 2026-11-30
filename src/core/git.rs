@@ -1058,6 +1058,8 @@ exec "$RETRY_TEST_GIT" "$@"
         std::fs::create_dir_all(&source).unwrap();
 
         git_stdout(&source, ["init", "-b", "main"]);
+        // This fixture checks object recovery, independent of host line endings.
+        git_stdout(&source, ["config", "core.autocrlf", "false"]);
         git_stdout(
             &source,
             ["config", "user.email", "launcher@example.invalid"],

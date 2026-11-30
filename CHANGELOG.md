@@ -37,6 +37,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   or repair stage without retrying an `install.py` that may already have run.
 
 ### Fixed
+- Made Windows test fixtures independent of path separators and Git line-ending
+  preferences; moved NetBSD/OpenBSD CI checks to native toolchains.
 - Restored ordinary push CI by targeting the actual `master` branch, and covered
   both system and portable builds on all three release platforms.
 - Settings save failures are visible, and unavailable or unknown saved values no

@@ -328,8 +328,8 @@ unified_manager = UnifiedManager()
 
         assert!(result.is_ok());
         assert_eq!(
-            std::fs::read_to_string(&marker).unwrap(),
-            repo.display().to_string()
+            std::path::PathBuf::from(std::fs::read_to_string(&marker).unwrap()),
+            repo
         );
         std::fs::remove_dir_all(root).unwrap();
     }
